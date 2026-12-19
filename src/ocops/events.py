@@ -87,5 +87,5 @@ def parse_line(line: str) -> Event | None:
         return None
     try:
         return parse_event(json.loads(line))
-    except Exception:
+    except Exception:  # noqa: BLE001
         return Event(kind=UNKNOWN, ts=0, raw={"_garbage": line[:500]})
