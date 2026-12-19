@@ -6,7 +6,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from .events import Event
 
@@ -122,7 +122,7 @@ class Store:
         for r in rows:
             try:
                 raw = json.loads(r["payload"])
-            except Exception:
+            except Exception:  # noqa: BLE001
                 raw = {}
             out.append((int(r["id"]), parse_event(raw)))
         return out
