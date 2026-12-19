@@ -195,7 +195,11 @@ def render_log(events: Iterable[Any] | None) -> str:
     if not evs:
         return "<b>📜 Log</b>\n<i>no events yet</i>"
     lines: list[str] = []
-    for ev in evs[-50:]:
+    used = 0
+    budget = 3500
+    window = evs[-50:]
+    shown = 0
+    for ev in window:
         kind = str(getattr(ev, "kind", None) or "?")
         text = getattr(ev, "text", None)
         tool = getattr(ev, "tool", None)
@@ -208,7 +212,14 @@ def render_log(events: Iterable[Any] | None) -> str:
         line = f"<code>{_esc(kind)}</code>"
         if payload:
             line += " " + _esc(payload)
+        if used + len(line) + 1 > budget:
+            break
         lines.append(line)
+        used += len(line) + 1
+        shown += 1
+    omitted = len(window) - shown
+    if omitted > 0:
+        lines.append(f"<i>… {omitted} more events</i>")
     body = "\n".join(lines)
     return f"<b>📜 Log</b>\n<blockquote expandable>{body}</blockquote>"
 

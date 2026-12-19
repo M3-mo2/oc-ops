@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -42,9 +43,13 @@ def main(argv: list[str] | None = None) -> int:
     cwd = str(Path(repo).expanduser()) if repo else None
     events_fh = (run_dir / "events.jsonl").open("ab")
     stderr_fh = (run_dir / "stderr.log").open("ab")
+    env = os.environ.copy()
+    if cwd:
+        # some CLIs (opencode included) resolve their project root from $PWD, not getcwd()
+        env["PWD"] = cwd
     try:
         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=events_fh, stderr=stderr_fh,
-                                start_new_session=True, cwd=cwd)
+                                start_new_session=True, cwd=cwd, env=env)
     except Exception as exc:
         stderr_fh.write(f"failed to spawn: {exc}\n".encode())
         stderr_fh.close()
@@ -54,6 +59,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     status.update({"status": "running", "pid": proc.pid})
     _write_json(run_dir / "status.json", status)
+
+    def _heartbeat() -> None:
+        while proc.poll() is None:
+            time.sleep(15)
+            if proc.poll() is None:
+                cur = _read_json(run_dir / "status.json")
+                cur["last_event_at"] = time.time()
+                _write_json(run_dir / "status.json", cur)
+
+    threading.Thread(target=_heartbeat, name="ocops-heartbeat", daemon=True).start()
     code = proc.wait()
     ended = time.time()
     status.update({"status": "done" if code == 0 else "failed", "exit_code": code, "ended_at": ended})

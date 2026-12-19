@@ -321,11 +321,14 @@ async def _start_task(
     branch: str | None = None,
     model: str | None = None,
     notifier: Notifier | None = None,
+    session_id: str | None = None,
+    continue_session: bool = False,
 ) -> TaskRow:
     now = time.time()
     clean_title = (title or "").strip() or (prompt.strip().splitlines() or ["untitled"])[0][:80]
     model = (model or os.environ.get("OCOPS_DEFAULT_MODEL") or "forge/deepseek-v4.1-flash").strip()
-    spec = TaskSpec(prompt=prompt, repo=repo, branch=branch, title=clean_title, model=model)
+    spec = TaskSpec(prompt=prompt, repo=repo, branch=branch, title=clean_title, model=model,
+                    session_id=session_id, continue_session=continue_session)
     result = await asyncio.to_thread(backend.start, spec)
     store.upsert_task(
         id=result.task_id,
@@ -453,6 +456,8 @@ async def cmd_continue(
             branch=task.branch,
             model=task.model,
             notifier=notifier,
+            session_id=task.session_id,
+            continue_session=bool(task.session_id),
         )
     except Exception:
         log.exception("continue failed for %s", task.id)

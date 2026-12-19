@@ -7,6 +7,7 @@ import logging
 import time
 from typing import Any
 
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import LinkPreviewOptions, ReactionTypeEmoji
 
 from ..backend import Backend
@@ -53,6 +54,7 @@ class Notifier:
         self.queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
         self._worker: asyncio.Task[None] | None = None
         self._cards: dict[str, tuple[int, int]] = {}
+        self._last_render: dict[str, str] = {}
         self._dirty: dict[str, float] = {}
         self._pending_notes: list[tuple[str, str, dict[str, Any]]] = []
         self._flush_at: float | None = None
@@ -85,6 +87,16 @@ class Notifier:
         self.queue.put_nowait(("notify", (kind, task_id, extra)))
 
     async def _run(self) -> None:
+        while True:
+            try:
+                await self._loop_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("notifier worker error (continuing)")
+                await asyncio.sleep(1.0)
+
+    async def _loop_once(self) -> None:
         while True:
             now = time.monotonic()
             deadlines = list(self._dirty.values())
@@ -141,6 +153,9 @@ class Notifier:
         markup = task_keyboard(task.id, task.status)
         location = self._cards.get(task_id)
         opts = LinkPreviewOptions(is_disabled=True)
+        render_key = text + "|" + repr(markup)
+        if location is not None and self._last_render.get(task_id) == render_key:
+            return
         try:
             if location is not None:
                 chat_id, message_id = location
@@ -152,6 +167,7 @@ class Notifier:
                     reply_markup=markup,
                     link_preview_options=opts,
                 )
+                self._last_render[task_id] = render_key
             elif self.settings.owner_id:
                 sent = await self.bot.send_message(
                     chat_id=self.settings.owner_id,
@@ -164,7 +180,13 @@ class Notifier:
                 chat_id = getattr(getattr(sent, "chat", None), "id", None) or self.settings.owner_id
                 if message_id is not None:
                     self.register_card(task_id, int(chat_id), int(message_id))
+                self._last_render[task_id] = render_key
             await self._react(task, location)
+        except TelegramBadRequest as exc:
+            if "not modified" in str(exc).lower():
+                self._last_render[task_id] = render_key
+                return
+            log.warning("notifier card edit failed for %s: %s", task_id, exc)
         except Exception:
             log.exception("notifier card edit failed for %s", task_id)
 
@@ -200,5 +222,7 @@ class Notifier:
                 parse_mode="HTML",
                 link_preview_options=LinkPreviewOptions(is_disabled=True),
             )
+            log.info("notifier sent %d notification(s): %s", len(notes),
+                     ", ".join(f"{k}:{t}" for k, t, _ in notes))
         except Exception:
             log.exception("notifier notification send failed")

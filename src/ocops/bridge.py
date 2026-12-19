@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -42,6 +43,18 @@ def _write_offset(path: Path, offset: int) -> None:
         path.write_text(str(offset), encoding="utf-8")
     except OSError:
         pass
+
+
+def _pid_alive(pid: Any) -> bool:
+    """True when the recorded pid still exists (best effort; same-host only)."""
+    try:
+        n = int(pid)
+        if n <= 0:
+            return False
+        os.kill(n, 0)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
 
 
 def _sync_task(store: Store, run_dir: Path, host: str) -> tuple[int, list[tuple[str, str]]]:
@@ -170,7 +183,11 @@ def _sync_task(store: Store, run_dir: Path, host: str) -> tuple[int, list[tuple[
                 last_activity = status_path.stat().st_mtime
             except OSError:
                 last_activity = None
-        if last_activity is not None and time.time() - last_activity > STUCK_AFTER_S:
+        if (
+            not _pid_alive(current.pid)
+            and last_activity is not None
+            and time.time() - last_activity > STUCK_AFTER_S
+        ):
             now_ms = int(time.time() * 1000)
             ev = Event(
                 kind="task.stuck",

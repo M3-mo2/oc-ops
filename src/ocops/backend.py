@@ -17,6 +17,8 @@ class TaskSpec:
     title: str | None = None
     model: str | None = None
     mode: str = "auto"           # opencode --agent value / "auto"
+    session_id: str | None = None
+    continue_session: bool = False
 
 
 @dataclass

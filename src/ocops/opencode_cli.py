@@ -379,7 +379,7 @@ def spawn_detached(spec: TaskSpec, run_dir: str | Path) -> int:
         "status": "pending", "exit_code": None, "session_id": None, "pid": None,
         "started_at": now, "ended_at": None, "last_event_at": now,
     })
-    cmd = build_cmd(spec)
+    cmd = build_cmd(spec, spec.session_id, spec.continue_session)
     proc = subprocess.Popen(
         [sys.executable, "-m", "ocops.runjob", str(run_path), "--", *cmd],
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
