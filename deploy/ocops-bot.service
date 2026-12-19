@@ -1,0 +1,15 @@
+[Unit]
+Description=oc-ops Telegram bot (aiogram control room)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/oc-ops
+EnvironmentFile=%h/.ocops/env
+ExecStart=%h/oc-ops/.venv/bin/python -m ocops.telegram
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

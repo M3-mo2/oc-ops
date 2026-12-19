@@ -1,5 +1,6 @@
 from pathlib import Path
-from ocops.events import parse_line, STEP_START, TEXT, STEP_FINISH
+
+from ocops.events import STEP_FINISH, STEP_START, TEXT, parse_line
 
 FIX = Path(__file__).parent / "fixtures" / "ndjson_probe_1_19_6.jsonl"
 

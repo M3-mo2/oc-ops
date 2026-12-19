@@ -1,0 +1,15 @@
+[Unit]
+Description=oc-ops bridge daemon (per-host sync of opencode task run dirs)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/oc-ops
+EnvironmentFile=%h/.ocops/env
+ExecStart=%h/oc-ops/.venv/bin/ocops sync
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
