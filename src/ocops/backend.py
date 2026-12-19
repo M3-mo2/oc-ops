@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Protocol
 
-from .events import Event, STEP_FINISH, STEP_START, TEXT, TOOL_CALL
+from .events import STEP_FINISH, STEP_START, TEXT, TOOL_CALL, Event
 
 
 @dataclass
