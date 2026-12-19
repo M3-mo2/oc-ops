@@ -1,4 +1,4 @@
-# ruff: noqa: BLE001, S110, S112
+# ruff: noqa: BLE001, S110
 """Real wiring: Backend that spawns `opencode run --format json`, and the store sync loop for the bot."""
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import secrets
 import signal
 import socket
 import subprocess
-import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -50,72 +49,12 @@ class CliBackend:
 
     # ---- Backend protocol
     def start(self, spec: TaskSpec) -> StartResult:
-        from .opencode_cli import build_cmd
+        from .opencode_cli import spawn_detached
 
         task_id = "t_" + secrets.token_hex(3)
         run_dir = self.runs_dir / task_id
-        run_dir.mkdir(parents=True, exist_ok=False)
-        now = time.time()
-        title = (spec.title or "").strip() or (spec.prompt.strip().splitlines() or [task_id])[0][:80]
-        (run_dir / "prompt.txt").write_text(spec.prompt, encoding="utf-8")
-        _write_json(run_dir / "meta.json", {
-            "id": task_id, "title": title, "repo": spec.repo, "branch": spec.branch,
-            "host": self.host, "model": spec.model, "prompt_path": str(run_dir / "prompt.txt"),
-            "created_at": now,
-        })
-        status = {"status": "running", "exit_code": None, "session_id": None, "pid": None,
-                  "started_at": now, "ended_at": None, "last_event_at": now}
-        _write_json(run_dir / "status.json", status)
-
-        cmd = build_cmd(spec)
-        repo = Path(spec.repo).expanduser() if spec.repo else None
-        cwd = str(repo) if repo and repo.is_dir() else None
-        events_fh = (run_dir / "events.jsonl").open("wb")
-        stderr_fh = (run_dir / "stderr.log").open("ab")
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=events_fh, stderr=stderr_fh,
-                                start_new_session=True, cwd=cwd)
-        status["pid"] = proc.pid
-        _write_json(run_dir / "status.json", status)
-        self._procs[task_id] = proc
-        threading.Thread(target=self._wait, args=(task_id, proc, run_dir, events_fh, stderr_fh),
-                         name=f"ocops-wait-{task_id}", daemon=True).start()
-        return StartResult(task_id=task_id, pid=proc.pid, session_id=None)
-
-    def _wait(self, task_id: str, proc: subprocess.Popen[bytes], run_dir: Path, events_fh: Any,
-              stderr_fh: Any) -> None:
-        try:
-            code = proc.wait()
-        except Exception:
-            code = -1
-        finally:
-            for fh in (events_fh, stderr_fh):
-                try:
-                    fh.close()
-                except Exception:
-                    pass
-        st = _read_json(run_dir / "status.json") or {}
-        ended = time.time()
-        st.update({"status": "done" if code == 0 else "failed", "exit_code": code, "ended_at": ended})
-        # the NDJSON carries the session id on every line; keep the first one for --continue
-        if not st.get("session_id"):
-            try:
-                with (run_dir / "events.jsonl").open("r", encoding="utf-8", errors="replace") as fh:
-                    for _ in range(50):
-                        line = fh.readline()
-                        if not line:
-                            break
-                        try:
-                            obj = json.loads(line)
-                        except Exception:
-                            continue
-                        sid = obj.get("sessionID") or (obj.get("part") or {}).get("sessionID")
-                        if sid:
-                            st["session_id"] = sid
-                            break
-            except Exception:
-                pass
-        _write_json(run_dir / "status.json", st)
-        self._procs.pop(task_id, None)
+        spawn_detached(spec, run_dir)
+        return StartResult(task_id=task_id, pid=None, session_id=None)
 
     def stop(self, task_id: str) -> bool:
         proc = self._procs.get(task_id)

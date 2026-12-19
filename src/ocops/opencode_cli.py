@@ -348,3 +348,41 @@ def launch(
     if timeout_s is not None:
         handle._set_timeout(timeout_s)
     return handle
+
+
+def spawn_detached(spec: TaskSpec, run_dir: str | Path) -> int:
+    """Start `python -m ocops.runjob <run_dir> -- <opencode argv>` detached; returns the runner pid.
+
+    stdout of opencode goes straight into events.jsonl (no pipes), so the caller may exit immediately and the
+    task keeps running and still gets finalized by the runner.
+    """
+    import sys
+
+    run_path = Path(run_dir)
+    run_path.mkdir(parents=True, exist_ok=True)
+    task_id = run_path.name
+    now = time.time()
+    prompt_path = run_path / "prompt.txt"
+    prompt_path.write_text(spec.prompt, encoding="utf-8")
+    meta = {
+        "id": task_id,
+        "title": spec.title or "",
+        "repo": spec.repo,
+        "branch": spec.branch,
+        "host": socket.gethostname(),
+        "model": spec.model,
+        "prompt_path": str(prompt_path),
+        "created_at": now,
+    }
+    _write_json(run_path / "meta.json", meta)
+    _write_json(run_path / "status.json", {
+        "status": "pending", "exit_code": None, "session_id": None, "pid": None,
+        "started_at": now, "ended_at": None, "last_event_at": now,
+    })
+    cmd = build_cmd(spec)
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "ocops.runjob", str(run_path), "--", *cmd],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return proc.pid

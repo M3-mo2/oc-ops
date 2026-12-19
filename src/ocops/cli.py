@@ -108,6 +108,7 @@ def _cmd_task_run(args: argparse.Namespace) -> int:
 
     prompt_path = run_dir / "prompt.txt"
     prompt_path.write_text(prompt, encoding="utf-8")
+    args.model = args.model or os.environ.get("OCOPS_DEFAULT_MODEL") or "forge/deepseek-v4.1-flash"
     meta = {
         "id": task_id,
         "title": title,
@@ -132,12 +133,14 @@ def _cmd_task_run(args: argparse.Namespace) -> int:
     (run_dir / "stdout.log").touch()
     (run_dir / "stderr.log").touch()
 
+    model = args.model or os.environ.get("OCOPS_DEFAULT_MODEL") or "forge/deepseek-v4.1-flash"
+    args.model = model
     spec = TaskSpec(
         prompt=prompt,
         repo=str(args.repo),
         branch=args.branch,
         title=title,
-        model=args.model,
+        model=model,
     )
 
     if args.fake:
@@ -155,12 +158,12 @@ def _cmd_task_run(args: argparse.Namespace) -> int:
         _write_json(run_dir / "status.json", status)
     else:
         try:
-            from .opencode_cli import launch
+            from .opencode_cli import spawn_detached
         except ImportError as exc:
             print(f"opencode backend unavailable: {exc}", file=sys.stderr)
             return 1
         try:
-            launch(spec, run_dir)
+            spawn_detached(spec, run_dir)
         except Exception as exc:  # noqa: BLE001 - report any launch failure cleanly
             print(f"failed to launch task: {exc}", file=sys.stderr)
             return 1
