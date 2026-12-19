@@ -6,6 +6,7 @@ import contextlib
 import html
 import inspect
 import logging
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -1057,7 +1058,14 @@ def main() -> None:
     if not settings.bot_token:
         raise SystemExit("BOT_TOKEN is required")
     store = Store(Path(settings.db_path).expanduser())
-    backend = FakeBackend()
+    fake = os.environ.get("OCOPS_FAKE", "0") == "1"
+    backend: Any
+    if fake:
+        backend = FakeBackend()
+    else:
+        from ..live import CliBackend
+
+        backend = CliBackend(store)
     dispatcher = create_dispatcher(settings, store, backend)
     bot = Bot(
         token=settings.bot_token,
@@ -1066,6 +1074,20 @@ def main() -> None:
             link_preview_is_disabled=True,
         ),
     )
+    if not fake:
+        async def _start_sync(notifier: Notifier) -> None:
+            from ..live import sync_loop, tasks_dir
+
+            def on_change(kind: str, task_id: str) -> None:
+                if kind in ("started", "done", "failed", "stopped", "stuck"):
+                    notifier.notify(kind, task_id)
+                else:
+                    notifier.queue_card_update(task_id)
+
+            asyncio.create_task(sync_loop(store, tasks_dir(), backend.host, on_change),
+                                name="ocops-sync-loop")
+
+        dispatcher.startup.register(_start_sync)
     try:
         dispatcher.run_polling(bot)
     finally:
