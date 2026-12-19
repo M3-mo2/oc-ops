@@ -96,6 +96,13 @@ async def sync_loop(store: Store, runs_dir: Path, host: str,
                     on_change: Callable[[str, str], None], interval: float = 1.5) -> None:
     """Poll run dirs, write to the store, and report transitions to the notifier."""
     seen: dict[str, tuple[str, int]] = {}
+    # Prime silently: whatever exists at startup is history, not news.
+    try:
+        await asyncio.to_thread(sync_once, store, runs_dir, host)
+        for t in store.list_tasks(limit=50):
+            seen[t.id] = (t.status, store.last_event_id(t.id))
+    except Exception:
+        pass
     while True:
         try:
             await asyncio.to_thread(sync_once, store, runs_dir, host)
