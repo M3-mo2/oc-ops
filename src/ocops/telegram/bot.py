@@ -326,7 +326,7 @@ async def _start_task(
 ) -> TaskRow:
     now = time.time()
     clean_title = (title or "").strip() or (prompt.strip().splitlines() or ["untitled"])[0][:80]
-    model = (model or os.environ.get("OCOPS_DEFAULT_MODEL") or "forge/deepseek-v4.1-flash").strip()
+    model = (model or os.environ.get("OCOPS_DEFAULT_MODEL") or "deepseek-v4.1-flash").strip()
     spec = TaskSpec(prompt=prompt, repo=repo, branch=branch, title=clean_title, model=model,
                     session_id=session_id, continue_session=continue_session)
     result = await asyncio.to_thread(backend.start, spec)

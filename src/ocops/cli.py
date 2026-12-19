@@ -108,7 +108,7 @@ def _cmd_task_run(args: argparse.Namespace) -> int:
 
     prompt_path = run_dir / "prompt.txt"
     prompt_path.write_text(prompt, encoding="utf-8")
-    args.model = args.model or os.environ.get("OCOPS_DEFAULT_MODEL") or "forge/deepseek-v4.1-flash"
+    args.model = args.model or os.environ.get("OCOPS_DEFAULT_MODEL") or "deepseek-v4.1-flash"
     meta = {
         "id": task_id,
         "title": title,
@@ -133,7 +133,7 @@ def _cmd_task_run(args: argparse.Namespace) -> int:
     (run_dir / "stdout.log").touch()
     (run_dir / "stderr.log").touch()
 
-    model = args.model or os.environ.get("OCOPS_DEFAULT_MODEL") or "forge/deepseek-v4.1-flash"
+    model = args.model or os.environ.get("OCOPS_DEFAULT_MODEL") or "deepseek-v4.1-flash"
     args.model = model
     spec = TaskSpec(
         prompt=prompt,

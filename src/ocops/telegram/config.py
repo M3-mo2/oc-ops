@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     db_path: str = "~/.ocops/ocops.sqlite3"
     ocops_dir: str = "~/.ocops"
     stuck_after_s: int = 300
-    default_model: str = "forge/deepseek-v4.1-flash"
+    default_model: str = "deepseek-v4.1-flash"
 
     @model_validator(mode="after")
     def _ocops_db_alias(self) -> Settings:

@@ -55,3 +55,13 @@ def test_settings_accepts_ocops_db(monkeypatch):
     monkeypatch.setenv("OCOPS_DB", "/tmp/custom.sqlite3")
     s = Settings(_env_file=None)
     assert s.db_path == "/tmp/custom.sqlite3"
+
+
+def test_build_cmd_prefixes_bare_model(monkeypatch):
+    from ocops.backend import TaskSpec
+    from ocops.opencode_cli import build_cmd
+
+    cmd = build_cmd(TaskSpec(prompt="p", repo="/tmp", model="deepseek-v4.1-flash"))
+    assert cmd[cmd.index("--model") + 1] == "forge/deepseek-v4.1-flash"
+    cmd2 = build_cmd(TaskSpec(prompt="p", repo="/tmp", model="other/m"))
+    assert cmd2[cmd2.index("--model") + 1] == "other/m"

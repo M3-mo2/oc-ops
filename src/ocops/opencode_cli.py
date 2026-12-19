@@ -33,13 +33,19 @@ def _opencode_bin() -> str:
     return os.environ.get("OCOPS_OPENCODE_BIN") or "opencode"
 
 
+def _provider() -> str:
+    return os.environ.get("OCOPS_MODEL_PROVIDER", "forge")
+
+
 def build_cmd(spec: TaskSpec, session_id: str | None = None, continue_session: bool = False) -> list[str]:
     """Build the argv for an opencode run. Never builds a shell string."""
     cmd: list[str] = [_opencode_bin(), "run", spec.prompt, "--format", "json"]
     if spec.title:
         cmd += ["--title", spec.title]
     if spec.model:
-        cmd += ["--model", spec.model]
+        # `ocops` stores the bare model id (e.g. "deepseek-v4.1-flash"); opencode needs provider/model.
+        model = spec.model if "/" in spec.model else f"{_provider()}/{spec.model}"
+        cmd += ["--model", model]
     if continue_session:
         if session_id:
             cmd += ["-s", session_id]
